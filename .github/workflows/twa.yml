@@ -1,0 +1,40 @@
+name: Build TWA from Existing Manifest
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Install Bubblewrap
+        run: npm install -g @bubblewrap/cli
+
+      - name: Create Keystore
+        run: |
+          keytool -genkeypair -v -keystore release.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias android -storepass android -keypass android \
+            -dname "CN=LunarArchive, OU=Dev, O=LunarArchive, L=Unknown, S=Unknown, C=US"
+
+      - name: Auto-Generate TWA from Your manifest.json & Build
+        run: |
+          printf "\n\n\nio.github.reaperwatch.lunararchive\n\n\n\n\n\n\n\n\n\n./release.jks\nandroid\n" | \
+            bubblewrap init --manifest="https://github.io"
+          bubblewrap build --skipPwaValidation
+
+      - name: Print SHA-256 for assetlinks.json
+        run: |
+          keytool -list -v -keystore release.jks -alias android -storepass android | grep "SHA256:"
+
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunar-archive-twa
+          path: app-release-signed.apk
